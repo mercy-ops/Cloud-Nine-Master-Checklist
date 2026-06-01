@@ -1,0 +1,414 @@
+
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font-sans); }
+.wrap { padding: 1rem 0; }
+.top-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 1.5rem; flex-wrap: wrap; }
+.top-bar input { flex: 1; min-width: 180px; font-size: 14px; padding: 8px 12px; border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); background: var(--color-background-primary); color: var(--color-text-primary); }
+.filter-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 1.5rem; }
+.filter-btn { font-size: 12px; padding: 5px 12px; border: 0.5px solid var(--color-border-secondary); border-radius: 20px; background: var(--color-background-primary); color: var(--color-text-secondary); cursor: pointer; transition: all 0.15s; }
+.filter-btn.active { background: var(--color-background-info); color: var(--color-text-info); border-color: var(--color-border-info); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 1.5rem; }
+.stat { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 12px; text-align: center; }
+.stat-num { font-size: 22px; font-weight: 500; color: var(--color-text-primary); }
+.stat-label { font-size: 11px; color: var(--color-text-secondary); margin-top: 2px; }
+.progress-bar { height: 6px; background: var(--color-background-secondary); border-radius: 3px; margin-bottom: 1.5rem; overflow: hidden; }
+.progress-fill { height: 100%; background: var(--color-background-success); border-radius: 3px; transition: width 0.3s; }
+.section { margin-bottom: 1.5rem; border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); overflow: hidden; }
+.section-header { display: flex; align-items: center; gap: 10px; padding: 12px 16px; background: var(--color-background-secondary); cursor: pointer; user-select: none; }
+.section-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.section-title { font-size: 14px; font-weight: 500; color: var(--color-text-primary); flex: 1; }
+.section-badge { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--color-background-primary); color: var(--color-text-secondary); border: 0.5px solid var(--color-border-tertiary); }
+.section-toggle { font-size: 16px; color: var(--color-text-secondary); transition: transform 0.2s; }
+.section-toggle.open { transform: rotate(180deg); }
+.section-body { display: none; }
+.section-body.open { display: block; }
+.item { display: flex; align-items: flex-start; gap: 10px; padding: 10px 16px; border-top: 0.5px solid var(--color-border-tertiary); transition: background 0.1s; }
+.item:hover { background: var(--color-background-secondary); }
+.item input[type=checkbox] { margin-top: 2px; flex-shrink: 0; width: 15px; height: 15px; cursor: pointer; accent-color: var(--color-text-success); }
+.item-content { flex: 1; }
+.item-title { font-size: 13px; color: var(--color-text-primary); line-height: 1.5; }
+.item-title.done { text-decoration: line-through; color: var(--color-text-tertiary); }
+.item-tag { display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 8px; margin-left: 6px; vertical-align: middle; }
+.tag-dubsado { background: var(--color-background-info); color: var(--color-text-info); }
+.tag-airtable { background: var(--color-background-warning); color: var(--color-text-warning); }
+.tag-zapier { background: var(--color-background-danger); color: var(--color-text-danger); }
+.tag-content { background: var(--color-background-success); color: var(--color-text-success); }
+.tag-strategy { background: var(--color-background-secondary); color: var(--color-text-secondary); border: 0.5px solid var(--color-border-secondary); }
+.no-results { padding: 2rem; text-align: center; color: var(--color-text-secondary); font-size: 14px; }
+</style>
+
+<div class="wrap">
+<h2 class="sr-only">Cloud Nine Doodles system build master checklist</h2>
+
+<div class="stats" id="stats"></div>
+<div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+
+<div class="top-bar">
+  <input type="text" id="search" placeholder="Search tasks..." oninput="render()" />
+</div>
+
+<div class="filter-row" id="filters"></div>
+
+<div id="sections-container"></div>
+</div>
+
+<script>
+const SECTIONS = [
+  {
+    id: "foundation",
+    title: "Phase 1 — Architecture & Foundation",
+    color: "#378ADD",
+    items: [
+      { id: 1, text: "Import 150+ historical clients from Google Sheets into Dubsado", tags: ["dubsado"] },
+      { id: 2, text: "Apply strict project naming convention: YYYYMMDD - Dam x Sire - Client Last Name", tags: ["dubsado"] },
+      { id: 3, text: "Make dashboard searchable by Dam name for 'Litter View'", tags: ["dubsado"] },
+      { id: 4, text: "Set up QuickBooks sync — map sales tax and categories correctly", tags: ["dubsado"] },
+      { id: 5, text: "Do not delete past trial invoices — import manually into QB if needed", tags: ["dubsado"] },
+      { id: 6, text: "Mark gray rows (Breeder dogs, Guardians, Pets) as permanent active projects — do NOT archive", tags: ["dubsado"] },
+      { id: 7, text: "Preserve external kennel/breeder names in Dubsado profiles for genetic lineage tracking", tags: ["dubsado"] },
+      { id: 8, text: "Set up 10 Airtable core tables: Dogs, Litters, Puppies, Clients, Reservations, Health Records, Ownership History, Genetic Profiles, Media Library, IDTag Export, Service Providers", tags: ["airtable"] },
+      { id: 9, text: "Map all key Airtable table relationships: Dogs↔Litters, Litters↔Puppies, Puppies↔Clients, Clients↔Reservations, Puppies↔Health Records, Dogs↔Ownership History", tags: ["airtable"] },
+      { id: 10, text: "Create Billing Export table in Airtable for QuickBooks bridge", tags: ["airtable"] },
+    ]
+  },
+  {
+    id: "dubsado_workflows",
+    title: "Phase 2 — Dubsado Workflows & Contracts",
+    color: "#1D9E75",
+    items: [
+      { id: 11, text: "Build Lead Intake workflow: inquiry form → auto-response email with scheduler link", tags: ["dubsado"] },
+      { id: 12, text: "Build scheduler with confirmation email (address, Google Maps link, add-to-calendar, reschedule options)", tags: ["dubsado"] },
+      { id: 13, text: "Build 24-hour reminder emails before scheduled call", tags: ["dubsado"] },
+      { id: 14, text: "Build post-call Thank You email with deposit invoice link", tags: ["dubsado"] },
+      { id: 15, text: "Build Waitlist workflow: welcome email, portal login/password, contract, Kit tag", tags: ["dubsado"] },
+      { id: 16, text: "Build litter announcement email with photo link and litter update field", tags: ["dubsado"] },
+      { id: 17, text: "Create Master Litter Field ({{project.litter_update}}) that auto-populates into all active litter emails", tags: ["dubsado"] },
+      { id: 18, text: "Migrate Main Puppy Contract & Health Warranty into Dubsado from website", tags: ["dubsado"] },
+      { id: 19, text: "Migrate Guardian Home Contract into Dubsado", tags: ["dubsado"] },
+      { id: 20, text: "Add Photo Release (Yes/No) toggle to contract — map to visible project custom field in sidebar", tags: ["dubsado"] },
+      { id: 21, text: "Build Go-Home workflow: vet reminder (3 days), insurance reminder (1 day), pickup/delivery instructions (morning of)", tags: ["dubsado"] },
+      { id: 22, text: "Build Birthday workflow: celebration email with questionnaire, archive on completion", tags: ["dubsado"] },
+      { id: 23, text: "Set up Canada-specific workflow triggered by country field on inquiry form", tags: ["dubsado"] },
+      { id: 24, text: "Build post-consultation Thank You email with deposit invoice (fires when 'Call Completed' task is marked)", tags: ["dubsado"] },
+      { id: 25, text: "Set up 5-week Nutrition Questionnaire with PawTree/other kibble logic and affiliate toggle field", tags: ["dubsado"] },
+      { id: 26, text: "Set warranty expiration date logic: PawTree = 5-year tag, other kibble = 2-year tag", tags: ["dubsado"] },
+      { id: 27, text: "Set up automated review request email 14 days after Go-Home date (Google, Facebook, Yelp)", tags: ["dubsado"] },
+      { id: 28, text: "Build 1-month 'Love/Improve' survey email 30 days post-pickup", tags: ["dubsado"] },
+      { id: 29, text: "Build 2-year warranty audit trigger and health survey", tags: ["dubsado"] },
+      { id: 30, text: "Set up annual Holiday touchpoint email for all active + archived projects", tags: ["dubsado"] },
+      { id: 31, text: "Set up all automated payment receipts with 'Remaining Balance' smart field", tags: ["dubsado"] },
+    ]
+  },
+  {
+    id: "airtable_automations",
+    title: "Phase 3 — Airtable Automations (Built)",
+    color: "#D85A30",
+    items: [
+      { id: 32, text: "✅ Litter creation: auto-creates litter record when breeding is marked successful", tags: ["airtable"], done: true },
+      { id: 33, text: "✅ Puppy generation: creates correct number of puppy records when puppies are born, named Puppy 1 x Litter Name etc.", tags: ["airtable"], done: true },
+      { id: 34, text: "✅ Health records duplication: duplicates health record across all litter puppies when 'Apply to Litter Puppies' is checked", tags: ["airtable"], done: true },
+      { id: 35, text: "✅ Health records duplication for multiple dogs: duplicates when 'Apply to All Dogs Selected' is checked", tags: ["airtable"], done: true },
+      { id: 36, text: "✅ Picking slot assignment: assigns 10 AM EDT slots in 1.5 hr intervals sorted by deposit date when litter is linked to reservation", tags: ["airtable"], done: true },
+      { id: 37, text: "Build bulk litter health entry: enter one deworming/vaccine record and auto-duplicate to all puppies in litter", tags: ["airtable"] },
+      { id: 38, text: "Build litter milestone task engine: entering birth date auto-generates task list (ENS days 3-16, potty training day 21, crate training week 5, vet check week 7)", tags: ["airtable"] },
+      { id: 39, text: "Build automated vaccine scheduling: calculate next dates based on date administered (3.5-week boosters, 1-year then 3-year rabies cycle)", tags: ["airtable"] },
+      { id: 40, text: "Build deworming schedule tracker: every 2 weeks with 5-day Safeguard blocks, ending day puppy goes home", tags: ["airtable"] },
+      { id: 41, text: "Build heat cycle tracker: log heat start date, auto-generate progesterone test reminders from day 5", tags: ["airtable"] },
+      { id: 42, text: "Build gestation calendar: 63-day due date from ovulation date → push to Google Calendar", tags: ["airtable"] },
+      { id: 43, text: "Build spay/neuter reminder automation: fire at 1 year (ok to do now), escalate toward 1.5 year deadline, stop when marked done", tags: ["airtable"] },
+    ]
+  },
+  {
+    id: "zapier",
+    title: "Phase 4 — Zapier Integrations",
+    color: "#D4537E",
+    items: [
+      { id: 44, text: "Set up Zapier: Dubsado deposit paid → Kit 'Puppy Owner' tag (remove 'Interested Applicant' tag)", tags: ["zapier"] },
+      { id: 45, text: "Set up Zapier: Dubsado contract signed → Kit 'Puppy Owner' tag", tags: ["zapier"] },
+      { id: 46, text: "Set up Zapier: Guardian field in Dubsado → Kit 'Guardian Family' tag", tags: ["zapier"] },
+      { id: 47, text: "Set up Zapier: Airtable Picking Slot filled → push to Dubsado 'Picking Time Slot' custom field", tags: ["zapier"] },
+      { id: 48, text: "Set up Zapier formatter step: convert Picking Slot ISO date to readable format (e.g. Monday 3rd March at 10:00 AM EDT)", tags: ["zapier"] },
+      { id: 49, text: "Set up Zapier: Dubsado reservation created (deposit paid) → pull into Airtable Reservations with Dubsado Project ID and status Active", tags: ["zapier"] },
+      { id: 50, text: "Set up Zapier: Airtable Dubsado Project ID field → populated from Dubsado when deposit is made", tags: ["zapier"] },
+      { id: 51, text: "Set up Zapier: Airtable project updated → mirror to Google Sheets Master Sales Tracker", tags: ["zapier"] },
+      { id: 52, text: "Set up Zapier: puppy status → 'Home' → append to IDTag Export table (or auto-email Andrew at IDTag)", tags: ["zapier"] },
+      { id: 53, text: "Set up Zapier: new litter photo uploaded to Google Photos → send waitlist update email via Dubsado with photo link", tags: ["zapier"] },
+      { id: 54, text: "Set up Zapier: 'Litter Update' posted in Dubsado → WhatsApp notification to families with portal link", tags: ["zapier"] },
+      { id: 55, text: "Set up Zapier: litter confirmed status → push litter announcement to marketing channels", tags: ["zapier"] },
+      { id: 56, text: "Set up Zapier: key breeding dates from Airtable (progesterone, due date, ultrasound, x-ray) → push to Google Calendar", tags: ["zapier"] },
+      { id: 57, text: "Set up Zapier: health testing deadlines (OFA, PennHIP etc.) → push to Google Calendar", tags: ["zapier"] },
+      { id: 58, text: "Set up Zapier: Guardian dog health testing 'Next Test Date' → Google Calendar sync", tags: ["zapier"] },
+    ]
+  },
+  {
+    id: "health_vault",
+    title: "Phase 5 — Health Vault & Records",
+    color: "#7F77DD",
+    items: [
+      { id: 59, text: "Migrate health data from PetRecords.org into Airtable (bulk CSV import for all dogs and puppies)", tags: ["airtable"] },
+      { id: 60, text: "Set up health record categories: Vaccine (DHPP 1/2/3), Deworming, Vet Visit, Heat, Bred, Whelped, Rabies, Nails/Grooming, Weight, Neuter/Spay, Ovulated, Progesterone, Other", tags: ["airtable"] },
+      { id: 61, text: "Add file upload support to health records for vet documents/PDFs", tags: ["airtable"] },
+      { id: 62, text: "Set up fecal test field in health records (positive/negative, for what)", tags: ["airtable"] },
+      { id: 63, text: "Build OFA/PennHIP health testing fields and certification upload slots per dog", tags: ["airtable"] },
+      { id: 64, text: "Set up progesterone log with ovulation prediction logic (breed window = day 2-4 post-ovulation)", tags: ["airtable"] },
+      { id: 65, text: "Build pregnancy diary per dam: temperature log, whelping notes, time between births, umbilical notes", tags: ["airtable"] },
+      { id: 66, text: "Build weight tracking log for puppies (birth through go-home) with net gain calculator", tags: ["airtable"] },
+      { id: 67, text: "Set up health expenditure roll-up: total cost per dog/litter for bookkeeping", tags: ["airtable"] },
+      { id: 68, text: "Set up vet authorization form auto-send to guardian's vet (no Lepto/Bordetella/flea-tick, CC breeder on all records)", tags: ["dubsado"] },
+      { id: 69, text: "Build vet and service provider directory in Airtable (clinics, pricing history, contact info)", tags: ["airtable"] },
+      { id: 70, text: "Set up client health record portal: families can upload rabies certs, neuter receipts via Dubsado portal", tags: ["dubsado"] },
+    ]
+  },
+  {
+    id: "genetics",
+    title: "Phase 6 — Genetics & Breeding",
+    color: "#639922",
+    items: [
+      { id: 71, text: "Set up genotype and phenotype fields on all dog profiles (based on Embark test results)", tags: ["airtable"] },
+      { id: 72, text: "Build pair predictor table: input sire + dam genotypes → calculate predicted litter outcomes and ratios", tags: ["airtable"] },
+      { id: 73, text: "Set up Embark genetic test link field per dog (populates to website)", tags: ["airtable"] },
+      { id: 74, text: "Build Outside Stud database profile category with health PDFs, DNA types, physical traits", tags: ["airtable"] },
+      { id: 75, text: "Set up litter record summary: sire, dam, number of puppies, colors, genders — quick-view format", tags: ["airtable"] },
+      { id: 76, text: "Build biological prediction engine: Airtable formulas for 63-day gestation and future heat cycle projections", tags: ["airtable"] },
+      { id: 77, text: "Build multi-generation pedigree view linking puppies → litters → dam/sire recursively", tags: ["airtable"] },
+      { id: 78, text: "Set up blue eye upcharge field on puppy profile (+$200 per blue eye, flows to invoice)", tags: ["airtable", "dubsado"] },
+    ]
+  },
+  {
+    id: "puppy_selection",
+    title: "Phase 7 — Puppy Selection & Picking Day",
+    color: "#BA7517",
+    items: [
+      { id: 79, text: "Set up Volhard temperament testing record: one-page scoring for whole litter, individual results into each puppy profile", tags: ["airtable"] },
+      { id: 80, text: "Build Puppy Portfolio / auction-style brochure: auto-pull weights, Volhard scores, vet clearance, birth-to-7-week photos into PDF or portal page", tags: ["content"] },
+      { id: 81, text: "Schedule Volhard testing on Google Calendar (day 49, suggest 6:00 PM, tester can accept or change)", tags: ["strategy"] },
+      { id: 82, text: "Set up picking day email flow: send picking slot time to each client in deposit order", tags: ["dubsado"] },
+      { id: 83, text: "Build puppy profile update field: personality notes that populate to website and Instagram post template", tags: ["content"] },
+      { id: 84, text: "Set up puppy status field: Available → Reserved → Home (syncs to website availability)", tags: ["airtable", "dubsado"] },
+      { id: 85, text: "✅ Puppy picking slot emails: write confirmation, 24-hour reminder, 1-hour reminder (done)", tags: ["content"], done: true },
+      { id: 86, text: "✅ Calendar event description written for picking appointment (done)", tags: ["content"], done: true },
+      { id: 87, text: "Set up post-pick flow: family fills in forever name, delivery preference, vet appointment date, vet address/phone", tags: ["dubsado"] },
+      { id: 88, text: "Set up invoice: auto-calculate base price + blue eye upcharge + delivery fee + city-specific tax minus deposit", tags: ["dubsado"] },
+    ]
+  },
+  {
+    id: "guardian",
+    title: "Phase 8 — Guardian Program",
+    color: "#D85A30",
+    items: [
+      { id: 89, text: "Add guardian interest checkbox to application form, trigger guardian program explanation email + call scheduler", tags: ["dubsado"] },
+      { id: 90, text: "Build guardian contract in Dubsado (fee: $1,000 females, $1,500 males + tax)", tags: ["dubsado"] },
+      { id: 91, text: "Build guardian readiness checklist emails (food requirements, vet bridge setup, etc.)", tags: ["dubsado"] },
+      { id: 92, text: "Set up guardian visit scheduling system (for dam visits and puppy visits)", tags: ["dubsado"] },
+      { id: 93, text: "Set up guardian AKC Good Citizen certification incentive tracking: $100/live puppy paw tree gift card kickback", tags: ["airtable"] },
+      { id: 94, text: "Set up guardian retirement certificate: beautiful framed document listing litters, successes, family impact, with photo", tags: ["content"] },
+      { id: 95, text: "Set up NuJoint and NuVet supplement info in guardian information packet (not public)", tags: ["content"] },
+      { id: 96, text: "Build vet authorization form for guardian's vet: auto-send with no Lepto/Bordetella/flea-tick instructions", tags: ["dubsado"] },
+      { id: 97, text: "Set up guardian 1-week new dog bio + photo submission form (for guardian page on website)", tags: ["dubsado"] },
+      { id: 98, text: "Set up annual guardian update photo and bio request (auto-populates to website guardian page)", tags: ["dubsado"] },
+    ]
+  },
+  {
+    id: "client_portal",
+    title: "Phase 9 — Client Portal & Education",
+    color: "#533AB7",
+    items: [
+      { id: 99, text: "Build Boutique Resource Library in portal: Baxter & Bella (CLOUDNINE), NuVet (750030), PawTree link, Trupanion (BR1CN11920)", tags: ["dubsado"] },
+      { id: 100, text: "Build 'Why We Feed Raw' guide and vet talking points script in portal", tags: ["content"] },
+      { id: 101, text: "Build Smart Vaccination schedule + breeder-signed letter for families to share with vets (no Lepto/Bordetella)", tags: ["content"] },
+      { id: 102, text: "Build natural flea/tick deterrent guide and chemicals-to-avoid list in portal", tags: ["content"] },
+      { id: 103, text: "Build digital Go-Home booklet (NuVet, Baxter & Bella, feeding protocol, puppy's health record, profile photo)", tags: ["content"] },
+      { id: 104, text: "Build 'Transition Tummy' protocol page: stress colitis, 24-hour bland diet, what's a real emergency", tags: ["content"] },
+      { id: 105, text: "Set up late-joiner strategy: single Welcome email with portal login directing to newowner.cloudninedoodles.com for full history", tags: ["dubsado"] },
+      { id: 106, text: "Host litter media centrally so late joiners can view full visual timeline (Airtable Media Library + portal link)", tags: ["airtable"] },
+      { id: 107, text: "Set up AKC Good Citizen page on parent portal with blog, sample video, local testing locations", tags: ["content"] },
+      { id: 108, text: "Build Baxter & Bella $70 holding tank logic: client pays → holds until Certificate of Completion uploaded → refund or forfeit at 6 months", tags: ["dubsado"] },
+      { id: 109, text: "Link Dubsado portal with newowner.cloudninedoodles.com hybrid architecture (education hub vs transaction hub)", tags: ["strategy"] },
+    ]
+  },
+  {
+    id: "media_social",
+    title: "Phase 10 — Media, Social & Marketing",
+    color: "#0F6E56",
+    items: [
+      { id: 110, text: "Set up litter Google Photos album per litter — attach album link to litter record in Airtable", tags: ["strategy"] },
+      { id: 111, text: "Set up litter announcement template (Canva or automated): pulls dam/sire photos, expected due date, genetic percentages", tags: ["content"] },
+      { id: 112, text: "Set up Instagram post template for puppy growth updates (plug in photo as puppy grows)", tags: ["content"] },
+      { id: 113, text: "Set up family + puppy pick photo template for social post on picking day", tags: ["content"] },
+      { id: 114, text: "Revive Facebook Family Group: add 'Join the Family' buttons to portal and Go-Home emails", tags: ["strategy"] },
+      { id: 115, text: "Set up Zapier cross-post: weekly litter updates → Facebook Family Group", tags: ["zapier"] },
+      { id: 116, text: "Build blog content list and delegate blog writing (topics: giardia/coccidia prevention, raw feeding, dog parks, spay/neuter alternatives, Baxter & Bella)", tags: ["content"] },
+      { id: 117, text: "Set up review tracking: mark who's left a Google review (contract field), only send reminders to those who haven't, exclude those who declined", tags: ["dubsado"] },
+      { id: 118, text: "Centralize all reviews in one place — link to Google/Facebook/Yelp from portal", tags: ["strategy"] },
+      { id: 119, text: "Build lead magnet training booklet for website/social opt-ins to grow Kit list", tags: ["content"] },
+      { id: 120, text: "Set up $500 off contest for AKC Good Citizen certification completion", tags: ["strategy"] },
+    ]
+  },
+  {
+    id: "ownership_tracking",
+    title: "Phase 11 — Ownership, Transfers & Lifecycle",
+    color: "#888780",
+    items: [
+      { id: 121, text: "Build Ownership History table: owner, dog, start date, end date — supports rehoming and transfers", tags: ["airtable"] },
+      { id: 122, text: "Set up deceased dog tracking: mark cause of death, preserve all records and surveys", tags: ["airtable"] },
+      { id: 123, text: "Build Koda-style transfer workflow: move current owner to historical, link new active owner, preserve financial trail and medical records", tags: ["airtable"] },
+      { id: 124, text: "Set up 'Rehomed — must return to breeder or get approval' flag visible on dog profile", tags: ["airtable"] },
+      { id: 125, text: "Build 1-year birthday check-in: email at day 365 with adult weight poll, health/temperament update, required photo upload", tags: ["dubsado"] },
+      { id: 126, text: "Build 5-year check-in with health survey, photo request — populate back to dog profile", tags: ["dubsado"] },
+      { id: 127, text: "Set up non-archiving status for Breeder, Guardian, and Pet dogs (permanent active projects)", tags: ["dubsado"] },
+      { id: 128, text: "Set up PawTree affiliate link tracking: flag if survey says PawTree but no link click detected", tags: ["airtable"] },
+      { id: 129, text: "Build affiliate program tracking: Baxter & Bella, NuVet, PawTree, We Feed Raw, Trupanion — note per client", tags: ["airtable"] },
+      { id: 130, text: "Set up referral and guardian kickback tracking table with PawTree gift card log", tags: ["airtable"] },
+    ]
+  },
+  {
+    id: "sop",
+    title: "Phase 12 — SOPs, Training & Handoff",
+    color: "#5F5E5A",
+    items: [
+      { id: 131, text: "Record Loom walkthroughs for each section of the Architecture Map", tags: ["strategy"] },
+      { id: 132, text: "Write SOP: how to assign puppies and record health files daily", tags: ["strategy"] },
+      { id: 133, text: "Write SOP: how to process a new litter from birth to go-home", tags: ["strategy"] },
+      { id: 134, text: "Write SOP: how to handle a guardian placement from application to contract", tags: ["strategy"] },
+      { id: 135, text: "Write SOP: how to transfer dog ownership / rehoming process", tags: ["strategy"] },
+      { id: 136, text: "Grant view-only access to Tami (Freedom Retrievers) for architecture map and Loom walkthroughs", tags: ["strategy"] },
+      { id: 137, text: "Build live project dashboard in Airtable: Completed / In Progress / Pending status tracker", tags: ["airtable"] },
+      { id: 138, text: "Deliver full SOP bank before project close so Sally can operate system independently", tags: ["strategy"] },
+    ]
+  }
+];
+
+const TAGS = ["all", "dubsado", "airtable", "zapier", "content", "strategy"];
+const TAG_LABELS = { all: "All", dubsado: "Dubsado", airtable: "Airtable", zapier: "Zapier", content: "Content", strategy: "Strategy" };
+
+let activeFilter = "all";
+let checked = {};
+
+function getItems() {
+  let all = [];
+  SECTIONS.forEach(s => s.items.forEach(i => {
+    all.push({ ...i, section: s.id, done: checked[i.id] !== undefined ? checked[i.id] : !!i.done });
+  }));
+  return all;
+}
+
+function saveChecked() {
+  try { localStorage.setItem("cnd_checked", JSON.stringify(checked)); } catch(e) {}
+}
+
+function loadChecked() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("cnd_checked") || "{}");
+    checked = saved;
+  } catch(e) { checked = {}; }
+  SECTIONS.forEach(s => s.items.forEach(i => {
+    if (i.done && checked[i.id] === undefined) checked[i.id] = true;
+  }));
+}
+
+function toggle(id) {
+  checked[id] = !checked[id];
+  saveChecked();
+  render();
+}
+
+function render() {
+  const search = document.getElementById("search").value.toLowerCase();
+  const items = getItems();
+  const filtered = items.filter(i => {
+    const matchesFilter = activeFilter === "all" || i.tags.includes(activeFilter);
+    const matchesSearch = !search || i.text.toLowerCase().includes(search);
+    return matchesFilter && matchesSearch;
+  });
+
+  const total = items.length;
+  const done = items.filter(i => i.done).length;
+  const pct = total ? Math.round((done / total) * 100) : 0;
+
+  document.getElementById("stats").innerHTML = `
+    <div class="stat"><div class="stat-num">${total}</div><div class="stat-label">Total tasks</div></div>
+    <div class="stat"><div class="stat-num" style="color:var(--color-text-success)">${done}</div><div class="stat-label">Completed</div></div>
+    <div class="stat"><div class="stat-num" style="color:var(--color-text-warning)">${total - done}</div><div class="stat-label">Remaining</div></div>
+    <div class="stat"><div class="stat-num">${pct}%</div><div class="stat-label">Progress</div></div>
+  `;
+  document.getElementById("progress-fill").style.width = pct + "%";
+
+  const container = document.getElementById("sections-container");
+
+  const sectionFiltered = {};
+  filtered.forEach(i => {
+    if (!sectionFiltered[i.section]) sectionFiltered[i.section] = [];
+    sectionFiltered[i.section].push(i);
+  });
+
+  let html = "";
+  let anyResults = false;
+
+  SECTIONS.forEach(sec => {
+    const secItems = sectionFiltered[sec.id];
+    if (!secItems || secItems.length === 0) return;
+    anyResults = true;
+
+    const secTotal = secItems.length;
+    const secDone = secItems.filter(i => i.done).length;
+    const isOpen = !search ? (container.querySelector(`[data-sec="${sec.id}"] .section-body.open`) !== null || search !== "") : true;
+
+    html += `<div class="section" data-sec="${sec.id}">
+      <div class="section-header" onclick="toggleSection('${sec.id}')">
+        <div class="section-dot" style="background:${sec.color}"></div>
+        <span class="section-title">${sec.title}</span>
+        <span class="section-badge">${secDone}/${secTotal}</span>
+        <i class="ti ti-chevron-down section-toggle${search ? " open" : ""}" id="toggle-${sec.id}"></i>
+      </div>
+      <div class="section-body${search ? " open" : ""}" id="body-${sec.id}">`;
+
+    secItems.forEach(item => {
+      const tagHtml = item.tags.map(t => `<span class="item-tag tag-${t}">${TAG_LABELS[t]}</span>`).join("");
+      html += `<div class="item">
+        <input type="checkbox" ${item.done ? "checked" : ""} onchange="toggle(${item.id})" id="cb-${item.id}" />
+        <div class="item-content">
+          <label for="cb-${item.id}" class="item-title${item.done ? " done" : ""}" style="cursor:pointer">${item.text}${tagHtml}</label>
+        </div>
+      </div>`;
+    });
+
+    html += `</div></div>`;
+  });
+
+  if (!anyResults) {
+    html = `<div class="no-results"><i class="ti ti-search" style="font-size:24px;display:block;margin-bottom:8px" aria-hidden="true"></i>No tasks match your search</div>`;
+  }
+
+  container.innerHTML = html;
+}
+
+function toggleSection(id) {
+  const body = document.getElementById("body-" + id);
+  const toggle = document.getElementById("toggle-" + id);
+  if (body.classList.contains("open")) {
+    body.classList.remove("open");
+    toggle.classList.remove("open");
+  } else {
+    body.classList.add("open");
+    toggle.classList.add("open");
+  }
+}
+
+function buildFilters() {
+  const row = document.getElementById("filters");
+  row.innerHTML = TAGS.map(t =>
+    `<button class="filter-btn${activeFilter === t ? " active" : ""}" onclick="setFilter('${t}')">${TAG_LABELS[t]}</button>`
+  ).join("");
+}
+
+function setFilter(tag) {
+  activeFilter = tag;
+  buildFilters();
+  render();
+}
+
+loadChecked();
+buildFilters();
+render();
+</script>
